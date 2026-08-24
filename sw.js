@@ -1,7 +1,7 @@
 /* Água do dia — service worker
    IMPORTANTE: a cada atualização, mude VERSAO aqui E VERSAO_APP no index.html.
    Os dois precisam bater. */
-var VERSAO = "agua-1.0";
+var VERSAO = "agua-1.2";
 
 var ESSENCIAIS = [
   "./",

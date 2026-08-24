@@ -31,7 +31,7 @@
   }
 
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
+  html{height:100%}
 
   body{
     background:var(--fundo);
@@ -40,14 +40,18 @@
     -webkit-font-smoothing:antialiased;
     display:flex;
     justify-content:center;
+    align-items:flex-start;
+    min-height:100%;
+    overscroll-behavior-y:contain;
   }
 
   .app{
     width:100%;
     max-width:430px;
     background:var(--papel);
-    min-height:100%;
-    padding:24px 20px calc(28px + env(safe-area-inset-bottom));
+    min-height:100vh;
+    min-height:100dvh;
+    padding:calc(24px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
     box-shadow:0 0 0 1px rgba(18,58,49,.06);
   }
 
@@ -121,7 +125,7 @@
     display:flex;
     justify-content:center;
     gap:10px;
-    height:330px;
+    height:min(330px, 44vh);
   }
 
   .eixo{width:54px;position:relative;flex-shrink:0}
@@ -245,20 +249,36 @@
   }
   .outro:hover{border-color:var(--tinta-suave)}
 
+  .editar-meta{display:none;margin-top:10px;gap:8px}
+  .editar-meta.aberto{display:flex}
+  .atalhos{display:none;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .atalhos.aberto{display:flex}
+  .atalhos button{
+    font-family:"JetBrains Mono",monospace;
+    font-size:11.5px;
+    color:var(--agua-base);
+    background:rgba(18,128,106,.09);
+    border:none;
+    border-radius:99px;
+    padding:9px 13px;
+    cursor:pointer;
+  }
+  .atalhos button:active{background:rgba(18,128,106,.18)}
+
   .custom{display:none;margin-top:8px;gap:8px}
   .custom.aberto{display:flex}
-  .custom input{
+  .custom input,.editar-meta input{
     flex:1;
     min-width:0;
     font-family:"JetBrains Mono",monospace;
-    font-size:15px;
+    font-size:16px;
     color:var(--tinta);
     background:var(--papel);
     border:1px solid var(--tinta-suave);
     border-radius:var(--raio);
     padding:12px;
   }
-  .custom button{
+  .custom button,.editar-meta .salvar{
     font-size:14px;
     font-weight:600;
     color:var(--papel);
@@ -301,14 +321,19 @@
   .registro .rotulo{font-size:12px;color:var(--tinta-suave)}
   .registro .apagar{
     margin-left:auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:44px;
+    height:44px;
+    margin-right:-10px;
     background:none;
     border:none;
     color:var(--tinta-suave);
-    font-size:16px;
+    font-size:17px;
     line-height:1;
-    padding:6px;
     cursor:pointer;
-    border-radius:8px;
+    border-radius:10px;
   }
   .registro .apagar:hover{color:var(--erro);background:rgba(169,75,51,.09)}
 
@@ -455,6 +480,8 @@
     letter-spacing:.06em;
   }
 
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
   button:focus-visible,input:focus-visible{outline:2px solid var(--agua-base);outline-offset:2px}
 
   @media (prefers-reduced-motion:reduce){
@@ -484,6 +511,15 @@
     <span>meta de</span>
     <button class="meta-btn" id="metaBtn">3,0 L</button>
     <span class="faltam" id="faltam"></span>
+  </div>
+  <div class="editar-meta" id="editarMeta">
+    <input id="metaInput" type="number" inputmode="numeric" min="500" max="6000" step="100" aria-label="Meta do dia em mililitros">
+    <button class="salvar" id="metaOk">Salvar</button>
+  </div>
+  <div class="atalhos" id="atalhosMeta">
+    <button type="button" data-meta="2400">2,4 L · 3 garrafas</button>
+    <button type="button" data-meta="3000">3,0 L</button>
+    <button type="button" data-meta="3200">3,2 L · 4 garrafas</button>
   </div>
 
   <section class="medidor">
@@ -529,7 +565,7 @@
 
   /* Versão do app — aparece no rodapé.
      Ao publicar atualização, mude aqui E em VERSAO no sw.js. Os dois têm que bater. */
-  var VERSAO_APP = "1.0";
+  var VERSAO_APP = "1.2";
 
   var CHAVE = "agua-laiza-v1";
   var GARRAFA = 800;
@@ -976,7 +1012,7 @@
       el.className = "estrato";
       el.style.bottom = (acum/topo)*100 + "%";
       el.style.height = (r.ml/topo)*100 + "%";
-      if((r.ml/topo) * 330 >= 20){
+      if((r.ml/topo) * (proveta.clientHeight || 330) >= 20){
         var s = document.createElement("span");
         s.textContent = r.hora + " · " + r.ml + " ml";
         el.appendChild(s);
@@ -1150,16 +1186,39 @@
   document.getElementById("customOk").addEventListener("click", enviarCustom);
   customInput.addEventListener("keydown", function(e){ if(e.key === "Enter") enviarCustom(); });
 
-  document.getElementById("metaBtn").addEventListener("click", function(){
-    var novo = window.prompt("Meta do dia, em ml.\n1 garrafa = 800 ml. A meta de 3 L são 3 garrafas e mais um copo de 200 ml.", String(estado.meta));
-    if(novo === null) return;
-    novo = Math.round(Number(String(novo).replace(",", ".")));
-    if(novo >= 500 && novo <= 6000){
-      estado.meta = novo;
+  var editarMeta = document.getElementById("editarMeta");
+  var atalhosMeta = document.getElementById("atalhosMeta");
+  var metaInput = document.getElementById("metaInput");
+
+  function fecharMeta(){
+    editarMeta.classList.remove("aberto");
+    atalhosMeta.classList.remove("aberto");
+  }
+  function aplicarMeta(ml){
+    ml = Math.round(Number(String(ml).replace(",", ".")));
+    if(ml >= 500 && ml <= 6000){
+      estado.meta = ml;
       salvar();
       desenhar();
     }
+    fecharMeta();
+  }
+
+  document.getElementById("metaBtn").addEventListener("click", function(){
+    var aberto = editarMeta.classList.toggle("aberto");
+    atalhosMeta.classList.toggle("aberto", aberto);
+    if(aberto){
+      metaInput.value = estado.meta;
+      metaInput.focus();
+      metaInput.select();
+    }
   });
+  document.getElementById("metaOk").addEventListener("click", function(){ aplicarMeta(metaInput.value); });
+  metaInput.addEventListener("keydown", function(e){ if(e.key === "Enter") aplicarMeta(metaInput.value); });
+  var chips = atalhosMeta.querySelectorAll("button");
+  for(var c=0;c<chips.length;c++){
+    chips[c].addEventListener("click", function(){ aplicarMeta(this.dataset.meta); });
+  }
 
   var diaAtual = hoje();
   setInterval(function(){
