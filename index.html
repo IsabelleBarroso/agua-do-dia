@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Água do dia — Dra. Laíza</title>
+<meta name="description" content="Controle diário de consumo de água, com palavra e lembrete do dia.">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#12806A">
+<link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Água">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Public+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --fundo:#E7F0EB;
+    --papel:#FBFDFB;
+    --tinta:#123A31;
+    --tinta-suave:#5A7D72;
+    --linha:#C7DCD1;
+    --agua-topo:#63CFB4;
+    --agua-base:#12806A;
+    --esperanca:#2E9E5B;
+    --dourado:#C8912A;
+    --erro:#A94B33;
+    --raio:14px;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+
+  body{
+    background:var(--fundo);
+    color:var(--tinta);
+    font-family:"Public Sans",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex;
+    justify-content:center;
+  }
+
+  .app{
+    width:100%;
+    max-width:430px;
+    background:var(--papel);
+    min-height:100%;
+    padding:24px 20px calc(28px + env(safe-area-inset-bottom));
+    box-shadow:0 0 0 1px rgba(18,58,49,.06);
+  }
+
+  /* ---------- saudação ---------- */
+  .saudacao{
+    font-family:"Bricolage Grotesque",sans-serif;
+    font-size:23px;
+    font-weight:700;
+    letter-spacing:-.025em;
+    line-height:1.15;
+  }
+  .saudacao em{font-style:normal;color:var(--agua-base)}
+
+  .data{
+    margin-top:5px;
+    font-family:"JetBrains Mono",monospace;
+    font-size:10.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--tinta-suave);
+  }
+
+  .total{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    margin-top:20px;
+    font-family:"Bricolage Grotesque",sans-serif;
+  }
+  .total .n{
+    font-size:64px;
+    font-weight:800;
+    line-height:.86;
+    letter-spacing:-.045em;
+    font-variant-numeric:tabular-nums;
+  }
+  .total .u{font-size:23px;font-weight:500;color:var(--tinta-suave)}
+
+  .meta-linha{
+    margin-top:12px;
+    display:flex;
+    align-items:center;
+    gap:9px;
+    font-size:14px;
+    color:var(--tinta-suave);
+  }
+  .meta-btn{
+    font:inherit;
+    color:var(--tinta);
+    background:none;
+    border:none;
+    border-bottom:1px dashed var(--linha);
+    padding:0 1px 2px;
+    cursor:pointer;
+  }
+  .meta-btn:hover{border-bottom-color:var(--tinta-suave)}
+
+  .faltam{
+    margin-left:auto;
+    font-family:"JetBrains Mono",monospace;
+    font-size:10.5px;
+    letter-spacing:.05em;
+    color:var(--tinta-suave);
+    text-align:right;
+  }
+  .faltam.ok{color:var(--esperanca);font-weight:500}
+
+  /* ---------- proveta ---------- */
+  .medidor{
+    margin:24px 0 0;
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    height:330px;
+  }
+
+  .eixo{width:54px;position:relative;flex-shrink:0}
+  .marca{
+    position:absolute;
+    right:0;
+    transform:translateY(50%);
+    display:flex;
+    align-items:center;
+    gap:5px;
+    font-family:"JetBrains Mono",monospace;
+    font-size:10px;
+    color:var(--tinta-suave);
+    white-space:nowrap;
+  }
+  .marca::after{content:"";width:6px;height:1px;background:var(--linha)}
+  .marca.meta{color:var(--dourado);font-weight:500}
+  .marca.meta::after{background:var(--dourado);width:10px}
+
+  .proveta{
+    position:relative;
+    width:172px;
+    border:1px solid var(--linha);
+    border-top:none;
+    border-radius:4px 4px var(--raio) var(--raio);
+    background:linear-gradient(90deg,rgba(255,255,255,.9),rgba(255,255,255,0) 22%),#EFF6F2;
+    overflow:hidden;
+  }
+  .proveta::before{
+    content:"";
+    position:absolute;
+    inset:0 auto 0 14px;
+    width:8px;
+    background:rgba(255,255,255,.7);
+    z-index:3;
+    pointer-events:none;
+  }
+
+  .grade{position:absolute;inset:0;z-index:1;pointer-events:none}
+  .grade i{position:absolute;left:0;right:0;height:1px;background:var(--linha);opacity:.6}
+  .grade i.meta{background:var(--dourado);opacity:1;height:1.5px}
+
+  .estrato{
+    position:absolute;
+    left:0;right:0;
+    z-index:2;
+    background:linear-gradient(180deg,var(--agua-topo),var(--agua-base));
+    border-top:1px solid rgba(255,255,255,.55);
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    padding-right:9px;
+    transition:height .5s cubic-bezier(.22,1,.36,1),bottom .5s cubic-bezier(.22,1,.36,1);
+  }
+  .estrato span{
+    font-family:"JetBrains Mono",monospace;
+    font-size:10px;
+    color:rgba(255,255,255,.94);
+    letter-spacing:.04em;
+    opacity:0;
+    animation:aparecer .4s .25s forwards;
+  }
+  @keyframes aparecer{to{opacity:1}}
+
+  .vazio{
+    position:absolute;
+    left:0;right:0;bottom:0;
+    z-index:2;
+    padding:0 18px 22px;
+    text-align:center;
+    font-size:13px;
+    line-height:1.45;
+    color:var(--tinta-suave);
+  }
+
+  .legenda{
+    margin-top:10px;
+    text-align:center;
+    font-family:"JetBrains Mono",monospace;
+    font-size:10px;
+    letter-spacing:.06em;
+    color:var(--tinta-suave);
+  }
+
+  /* ---------- doses ---------- */
+  .doses{
+    display:grid;
+    grid-template-columns:1.25fr 1fr 1fr;
+    gap:8px;
+    margin-top:18px;
+  }
+  .dose{
+    font-family:"Bricolage Grotesque",sans-serif;
+    font-size:15px;
+    font-weight:700;
+    letter-spacing:-.015em;
+    color:var(--papel);
+    background:var(--agua-base);
+    border:none;
+    border-radius:var(--raio);
+    padding:14px 4px;
+    cursor:pointer;
+    transition:transform .12s ease,background .2s ease;
+  }
+  .dose small{display:block;font-size:10px;font-weight:500;opacity:.72;letter-spacing:.06em;margin-top:2px}
+  .dose.cheia{background:var(--agua-base)}
+  .dose.parcial{background:#2C8F7C}
+  .dose:hover{filter:brightness(1.08)}
+  .dose:active{transform:scale(.96)}
+
+  .outro{
+    width:100%;
+    margin-top:8px;
+    font-size:14px;
+    color:var(--tinta);
+    background:none;
+    border:1px solid var(--linha);
+    border-radius:var(--raio);
+    padding:12px;
+    cursor:pointer;
+  }
+  .outro:hover{border-color:var(--tinta-suave)}
+
+  .custom{display:none;margin-top:8px;gap:8px}
+  .custom.aberto{display:flex}
+  .custom input{
+    flex:1;
+    min-width:0;
+    font-family:"JetBrains Mono",monospace;
+    font-size:15px;
+    color:var(--tinta);
+    background:var(--papel);
+    border:1px solid var(--tinta-suave);
+    border-radius:var(--raio);
+    padding:12px;
+  }
+  .custom button{
+    font-size:14px;
+    font-weight:600;
+    color:var(--papel);
+    background:var(--tinta);
+    border:none;
+    border-radius:var(--raio);
+    padding:0 18px;
+    cursor:pointer;
+  }
+
+  /* ---------- seções ---------- */
+  .secao{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin:30px 0 12px;
+    font-family:"JetBrains Mono",monospace;
+    font-size:10.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--tinta-suave);
+  }
+  .secao::after{content:"";flex:1;height:1px;background:var(--linha)}
+
+  .registro{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:11px 0;
+    border-bottom:1px solid var(--linha);
+    font-size:14px;
+  }
+  .registro .hora{
+    font-family:"JetBrains Mono",monospace;
+    font-size:12px;
+    color:var(--tinta-suave);
+    width:44px;
+  }
+  .registro .qtd{font-weight:500}
+  .registro .rotulo{font-size:12px;color:var(--tinta-suave)}
+  .registro .apagar{
+    margin-left:auto;
+    background:none;
+    border:none;
+    color:var(--tinta-suave);
+    font-size:16px;
+    line-height:1;
+    padding:6px;
+    cursor:pointer;
+    border-radius:8px;
+  }
+  .registro .apagar:hover{color:var(--erro);background:rgba(169,75,51,.09)}
+
+  .sem-registro{font-size:13px;color:var(--tinta-suave)}
+
+  /* ---------- semana ---------- */
+  .semana{display:flex;gap:6px;align-items:flex-end;height:82px}
+  .dia{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    height:100%;
+    background:none;
+    border:none;
+    padding:0;
+    font:inherit;
+    cursor:pointer;
+  }
+  .dia.sel .barra{box-shadow:inset 0 0 0 1.5px var(--tinta)}
+  .dia.sel b{color:var(--tinta);font-weight:500}
+  .barra{
+    width:100%;
+    flex:1;
+    display:flex;
+    align-items:flex-end;
+    background:#EFF6F2;
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .barra i{
+    display:block;
+    width:100%;
+    background:var(--agua-base);
+    border-radius:6px 6px 0 0;
+    transition:height .5s ease;
+  }
+  .barra i.batida{background:var(--esperanca)}
+  .dia b{
+    font-family:"JetBrains Mono",monospace;
+    font-size:10px;
+    font-weight:400;
+    color:var(--tinta-suave);
+    text-transform:uppercase;
+  }
+  .dia.hoje b{color:var(--tinta);font-weight:500}
+
+  .detalhe{
+    margin-top:16px;
+    border:1px solid var(--linha);
+    border-radius:var(--raio);
+    padding:14px 16px 16px;
+  }
+  .detalhe .dia-nome{
+    font-family:"JetBrains Mono",monospace;
+    font-size:10.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--tinta-suave);
+  }
+  .detalhe .linha-total{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+  .detalhe .valor{
+    font-family:"Bricolage Grotesque",sans-serif;
+    font-size:30px;
+    font-weight:700;
+    letter-spacing:-.035em;
+    font-variant-numeric:tabular-nums;
+  }
+  .detalhe .un{font-size:14px;color:var(--tinta-suave)}
+  .detalhe .selo{
+    margin-left:auto;
+    font-family:"JetBrains Mono",monospace;
+    font-size:10px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    padding:4px 8px;
+    border-radius:99px;
+  }
+  .detalhe .selo.sim{color:#1E6B3D;background:rgba(46,158,91,.16)}
+  .detalhe .selo.nao{color:var(--tinta-suave);background:#EFF6F2}
+
+  .goles{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .gole{
+    font-family:"JetBrains Mono",monospace;
+    font-size:11px;
+    color:var(--tinta-suave);
+    background:#EFF6F2;
+    border-radius:8px;
+    padding:6px 9px;
+  }
+
+  /* ---------- versículo ---------- */
+  .palavra{
+    margin-top:16px;
+    border-left:3px solid var(--esperanca);
+    background:linear-gradient(90deg,rgba(46,158,91,.08),rgba(46,158,91,0));
+    border-radius:0 var(--raio) var(--raio) 0;
+    padding:13px 16px 14px;
+  }
+  .palavra .rot{
+    font-family:"JetBrains Mono",monospace;
+    font-size:10px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--esperanca);
+  }
+  .palavra p{
+    margin-top:7px;
+    font-family:"Bricolage Grotesque",sans-serif;
+    font-size:16.5px;
+    font-weight:500;
+    line-height:1.32;
+    letter-spacing:-.015em;
+  }
+  .palavra cite{
+    display:block;
+    margin-top:7px;
+    font-style:normal;
+    font-size:12px;
+    color:var(--tinta-suave);
+  }
+
+  .nota{margin-top:22px;font-size:12px;line-height:1.5;color:var(--tinta-suave)}
+
+  .rodape{
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px solid var(--linha);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    font-family:"JetBrains Mono",monospace;
+    font-size:10px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--tinta-suave);
+  }
+  .rodape .versao{
+    color:var(--agua-base);
+    background:rgba(18,128,106,.09);
+    border-radius:99px;
+    padding:4px 9px;
+    letter-spacing:.06em;
+  }
+
+  button:focus-visible,input:focus-visible{outline:2px solid var(--agua-base);outline-offset:2px}
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+    .estrato span{opacity:1}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+
+  <h1 class="saudacao" id="saudacao">Bom dia, <em>Dra. Laíza</em></h1>
+  <p class="data" id="data">—</p>
+
+  <section class="palavra">
+    <p class="rot" id="rotuloPalavra">Palavra de hoje</p>
+    <p id="versiculo">—</p>
+    <cite id="referencia"></cite>
+  </section>
+
+  <div class="total">
+    <span class="n" id="totalNum">0,0</span>
+    <span class="u">L</span>
+  </div>
+
+  <div class="meta-linha">
+    <span>meta de</span>
+    <button class="meta-btn" id="metaBtn">3,0 L</button>
+    <span class="faltam" id="faltam"></span>
+  </div>
+
+  <section class="medidor">
+    <div class="eixo" id="eixo"></div>
+    <div class="proveta" id="proveta">
+      <div class="grade" id="grade"></div>
+      <p class="vazio" id="vazio">Nada registrado ainda hoje.<br>Toque na garrafa aqui embaixo.</p>
+    </div>
+  </section>
+  <p class="legenda">cada marca = 1 garrafa de 800 ml</p>
+
+  <div class="doses">
+    <button class="dose cheia" data-ml="800">Garrafa<small>800 ML</small></button>
+    <button class="dose parcial" data-ml="400">Meia<small>400 ML</small></button>
+    <button class="dose parcial" data-ml="200">Copo<small>200 ML</small></button>
+  </div>
+
+  <button class="outro" id="outroBtn">Outra quantidade</button>
+  <div class="custom" id="custom">
+    <input id="customInput" type="number" inputmode="numeric" min="10" max="3000" step="10" placeholder="quantos ml?" aria-label="Quantidade em mililitros">
+    <button id="customOk">Anotar</button>
+  </div>
+
+  <h2 class="secao">Hoje</h2>
+  <div id="lista"></div>
+
+  <h2 class="secao">Últimos 7 dias</h2>
+  <div class="semana" id="semana"></div>
+  <div class="detalhe" id="detalhe"></div>
+
+  <p class="nota" id="nota"></p>
+
+  <footer class="rodape">
+    <span>Água do dia</span>
+    <span class="versao" id="versao">v1.0</span>
+  </footer>
+
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* Versão do app — aparece no rodapé.
+     Ao publicar atualização, mude aqui E em VERSAO no sw.js. Os dois têm que bater. */
+  var VERSAO_APP = "1.0";
+
+  var CHAVE = "agua-laiza-v1";
+  var GARRAFA = 800;
+  var estado = { meta: 3000, dias: {} };
+  var podeSalvar = true;
+  var selecionado = null;
+
+  /* Versículos na tradução Almeida (domínio público). Um por dia, sem repetir.
+     Pra acrescentar, é só somar linhas nesta lista: o app se ajusta sozinho. */
+  var PALAVRAS = [
+    ["Bem-aventurado o homem que não anda segundo o conselho dos ímpios.", "Salmos 1:1"],
+    ["O Senhor conhece o caminho dos justos.", "Salmos 1:6"],
+    ["Tu, Senhor, és um escudo ao redor de mim.", "Salmos 3:3"],
+    ["Em paz me deitarei e logo dormirei.", "Salmos 4:8"],
+    ["De manhã ouvirás a minha voz, ó Senhor.", "Salmos 5:3"],
+    ["O Senhor é a minha rocha e o meu libertador.", "Salmos 18:2"],
+    ["Os céus declaram a glória de Deus.", "Salmos 19:1"],
+    ["O Senhor é o meu pastor; nada me faltará.", "Salmos 23:1"],
+    ["Guia-me mansamente a águas tranquilas.", "Salmos 23:2"],
+    ["Refrigera a minha alma.", "Salmos 23:3"],
+    ["A bondade e a misericórdia me seguirão todos os dias.", "Salmos 23:6"],
+    ["Do Senhor é a terra e a sua plenitude.", "Salmos 24:1"],
+    ["A ti, Senhor, elevo a minha alma.", "Salmos 25:1"],
+    ["O Senhor é a minha luz e a minha salvação.", "Salmos 27:1"],
+    ["Espera no Senhor, anima-te.", "Salmos 27:14"],
+    ["O choro pode durar uma noite, mas a alegria vem pela manhã.", "Salmos 30:5"],
+    ["Os meus tempos estão nas tuas mãos.", "Salmos 31:15"],
+    ["Alegrai-vos no Senhor e regozijai-vos, vós os justos.", "Salmos 32:11"],
+    ["Provai e vede que o Senhor é bom.", "Salmos 34:8"],
+    ["Perto está o Senhor dos que têm o coração quebrantado.", "Salmos 34:18"],
+    ["Deleita-te no Senhor, e ele te concederá os desejos do teu coração.", "Salmos 37:4"],
+    ["Entrega o teu caminho ao Senhor; confia nele.", "Salmos 37:5"],
+    ["Como a corça anseia pelas correntes das águas.", "Salmos 42:1"],
+    ["Espera em Deus, pois ainda o louvarei.", "Salmos 42:11"],
+    ["Deus é o nosso refúgio e fortaleza.", "Salmos 46:1"],
+    ["Aquietai-vos e sabei que eu sou Deus.", "Salmos 46:10"],
+    ["Cria em mim, ó Deus, um coração puro.", "Salmos 51:10"],
+    ["Lança o teu cuidado sobre o Senhor, e ele te susterá.", "Salmos 55:22"],
+    ["Em Deus confio; não temerei.", "Salmos 56:11"],
+    ["A minha alma tem sede de ti.", "Salmos 63:1"],
+    ["Bendito seja o Senhor, que de dia em dia nos carrega.", "Salmos 68:19"],
+    ["Deus é a fortaleza do meu coração.", "Salmos 73:26"],
+    ["Um dia nos teus átrios vale mais que mil.", "Salmos 84:10"],
+    ["Ensina-nos a contar os nossos dias.", "Salmos 90:12"],
+    ["O que habita no esconderijo do Altíssimo descansará à sombra do Onipotente.", "Salmos 91:1"],
+    ["Servi ao Senhor com alegria.", "Salmos 100:2"],
+    ["Bendize, ó minha alma, ao Senhor.", "Salmos 103:1"],
+    ["Não te esqueças de nenhum dos seus benefícios.", "Salmos 103:2"],
+    ["Este é o dia que fez o Senhor; alegremo-nos nele.", "Salmos 118:24"],
+    ["Lâmpada para os meus pés é a tua palavra.", "Salmos 119:105"],
+    ["O meu socorro vem do Senhor, que fez o céu e a terra.", "Salmos 121:2"],
+    ["O Senhor te guardará de todo o mal.", "Salmos 121:7"],
+    ["Alegrei-me quando me disseram: Vamos à casa do Senhor.", "Salmos 122:1"],
+    ["Os que semeiam em lágrimas segarão com alegria.", "Salmos 126:5"],
+    ["Se o Senhor não edificar a casa, em vão trabalham os que a edificam.", "Salmos 127:1"],
+    ["Maravilhosas são as tuas obras.", "Salmos 139:14"],
+    ["Sonda-me, ó Deus, e conhece o meu coração.", "Salmos 139:23"],
+    ["Grande é o Senhor e mui digno de louvor.", "Salmos 145:3"],
+    ["O Senhor é bom para todos.", "Salmos 145:9"],
+    ["Ele sara os quebrantados de coração.", "Salmos 147:3"],
+    ["Tudo quanto tem fôlego louve ao Senhor.", "Salmos 150:6"],
+    ["Confia no Senhor de todo o teu coração.", "Provérbios 3:5"],
+    ["Reconhece-o em todos os teus caminhos.", "Provérbios 3:6"],
+    ["Sobre tudo o que se deve guardar, guarda o teu coração.", "Provérbios 4:23"],
+    ["O temor do Senhor é o princípio da sabedoria.", "Provérbios 9:10"],
+    ["A resposta branda desvia o furor.", "Provérbios 15:1"],
+    ["Entrega ao Senhor as tuas obras.", "Provérbios 16:3"],
+    ["O coração alegre é bom remédio.", "Provérbios 17:22"],
+    ["O nome do Senhor é torre forte.", "Provérbios 18:10"],
+    ["Como o ferro com o ferro se afia, assim o homem afia o seu amigo.", "Provérbios 27:17"],
+    ["A mulher virtuosa, quem a achará?", "Provérbios 31:10"],
+    ["A força e a glória são o seu vestido.", "Provérbios 31:25"],
+    ["Muitas filhas procederam virtuosamente, mas tu a todas sobrepujas.", "Provérbios 31:29"],
+    ["Tudo tem o seu tempo determinado.", "Eclesiastes 3:1"],
+    ["Ele fez tudo formoso no seu devido tempo.", "Eclesiastes 3:11"],
+    ["Melhor é serem dois do que um.", "Eclesiastes 4:9"],
+    ["Melhor é a paciência do que o espírito altivo.", "Eclesiastes 7:8"],
+    ["Ó todos os que tendes sede, vinde às águas.", "Isaías 55:1"],
+    ["Os que esperam no Senhor renovarão as suas forças.", "Isaías 40:31"],
+    ["Ele dá força ao cansado.", "Isaías 40:29"],
+    ["Não temas, porque eu sou contigo.", "Isaías 41:10"],
+    ["Eu te fortaleço, e te ajudo.", "Isaías 41:10"],
+    ["Quando passares pelas águas, eu serei contigo.", "Isaías 43:2"],
+    ["Eis que faço uma coisa nova.", "Isaías 43:19"],
+    ["Porei um caminho no deserto, rios no ermo.", "Isaías 43:19"],
+    ["Eu, eu mesmo, sou o que vos consola.", "Isaías 51:12"],
+    ["Buscai ao Senhor enquanto se pode achar.", "Isaías 55:6"],
+    ["Os meus pensamentos não são os vossos pensamentos.", "Isaías 55:8"],
+    ["Serás como um jardim regado.", "Isaías 58:11"],
+    ["Levanta-te, resplandece, porque vem a tua luz.", "Isaías 60:1"],
+    ["Eu sei os pensamentos que tenho a vosso respeito.", "Jeremias 29:11"],
+    ["Buscar-me-eis e me achareis, quando me buscardes de todo o coração.", "Jeremias 29:13"],
+    ["Com amor eterno eu te amei.", "Jeremias 31:3"],
+    ["As misericórdias do Senhor se renovam cada manhã.", "Lamentações 3:23"],
+    ["Grande é a tua fidelidade.", "Lamentações 3:23"],
+    ["Bom é o Senhor para os que esperam por ele.", "Lamentações 3:25"],
+    ["Esforça-te e tem bom ânimo.", "Josué 1:9"],
+    ["Eu e a minha casa serviremos ao Senhor.", "Josué 24:15"],
+    ["A alegria do Senhor é a vossa força.", "Neemias 8:10"],
+    ["O Senhor te abençoe e te guarde.", "Números 6:24"],
+    ["O Senhor pelejará por vós, e vós vos calareis.", "Êxodo 14:14"],
+    ["Sei que o meu Redentor vive.", "Jó 19:25"],
+    ["O Senhor deu, e o Senhor tomou.", "Jó 1:21"],
+    ["Ainda que a figueira não floresça, eu me alegrarei no Senhor.", "Habacuque 3:18"],
+    ["O Senhor teu Deus está no meio de ti.", "Sofonias 3:17"],
+    ["Não por força nem por violência, mas pelo meu Espírito.", "Zacarias 4:6"],
+    ["Pratica a justiça, ama a misericórdia, anda humildemente com o teu Deus.", "Miqueias 6:8"],
+    ["O Senhor teu Deus é Deus fiel.", "Deuteronômio 7:9"],
+    ["Não te deixarei, nem te desampararei.", "Deuteronômio 31:6"],
+    ["O eterno Deus é a tua habitação.", "Deuteronômio 33:27"],
+    ["O homem vê o exterior, porém o Senhor olha o coração.", "1 Samuel 16:7"],
+    ["Bem-aventurados os limpos de coração.", "Mateus 5:8"],
+    ["Vós sois a luz do mundo.", "Mateus 5:14"],
+    ["Buscai primeiro o reino de Deus.", "Mateus 6:33"],
+    ["Basta a cada dia o seu mal.", "Mateus 6:34"],
+    ["Pedi, e dar-se-vos-á.", "Mateus 7:7"],
+    ["Vinde a mim, todos os que estais cansados.", "Mateus 11:28"],
+    ["Aprendei de mim, que sou manso e humilde de coração.", "Mateus 11:29"],
+    ["Tende bom ânimo, sou eu, não temais.", "Mateus 14:27"],
+    ["Para Deus tudo é possível.", "Mateus 19:26"],
+    ["Eis que estou convosco todos os dias.", "Mateus 28:20"],
+    ["O sábado foi feito por causa do homem.", "Marcos 2:27"],
+    ["Tudo é possível ao que crê.", "Marcos 9:23"],
+    ["Nada é impossível a Deus.", "Lucas 1:37"],
+    ["Eis aqui a serva do Senhor.", "Lucas 1:38"],
+    ["Dai, e ser-vos-á dado.", "Lucas 6:38"],
+    ["Maria escolheu a boa parte.", "Lucas 10:42"],
+    ["Onde estiver o vosso tesouro, aí estará o vosso coração.", "Lucas 12:34"],
+    ["No princípio era o Verbo.", "João 1:1"],
+    ["A luz resplandece nas trevas.", "João 1:5"],
+    ["Fonte de água que salte para a vida eterna.", "João 4:14"],
+    ["Eu sou o pão da vida.", "João 6:35"],
+    ["Se alguém tem sede, venha a mim e beba.", "João 7:37"],
+    ["Do seu ventre correrão rios de água viva.", "João 7:38"],
+    ["Eu sou a luz do mundo.", "João 8:12"],
+    ["Conhecereis a verdade, e a verdade vos libertará.", "João 8:32"],
+    ["Eu vim para que tenham vida em abundância.", "João 10:10"],
+    ["Eu sou o bom pastor.", "João 10:11"],
+    ["Eu sou a ressurreição e a vida.", "João 11:25"],
+    ["Não se turbe o vosso coração.", "João 14:1"],
+    ["Eu sou o caminho, a verdade e a vida.", "João 14:6"],
+    ["A minha paz vos dou.", "João 14:27"],
+    ["Eu sou a videira, vós as varas.", "João 15:5"],
+    ["Ninguém tem maior amor do que este: dar a vida pelos amigos.", "João 15:13"],
+    ["No mundo tereis aflições, mas tende bom ânimo.", "João 16:33"],
+    ["Nele vivemos, e nos movemos, e existimos.", "Atos 17:28"],
+    ["Mais bem-aventurada coisa é dar do que receber.", "Atos 20:35"],
+    ["A esperança não traz confusão.", "Romanos 5:5"],
+    ["Todas as coisas contribuem juntamente para o bem.", "Romanos 8:28"],
+    ["Se Deus é por nós, quem será contra nós?", "Romanos 8:31"],
+    ["Nem a morte nem a vida nos poderá separar do amor de Deus.", "Romanos 8:38"],
+    ["Não vos conformeis com este mundo.", "Romanos 12:2"],
+    ["Alegrai-vos na esperança; sede pacientes na tribulação.", "Romanos 12:12"],
+    ["O vosso corpo é o templo do Espírito Santo.", "1 Coríntios 6:19"],
+    ["Quer comais, quer bebais, fazei tudo para glória de Deus.", "1 Coríntios 10:31"],
+    ["O amor é sofredor, é benigno.", "1 Coríntios 13:4"],
+    ["O amor tudo sofre, tudo crê, tudo espera.", "1 Coríntios 13:7"],
+    ["Agora, pois, permanecem a fé, a esperança e o amor.", "1 Coríntios 13:13"],
+    ["Andamos por fé, e não por vista.", "2 Coríntios 5:7"],
+    ["A minha graça te basta.", "2 Coríntios 12:9"],
+    ["O fruto do Espírito é amor, gozo, paz.", "Gálatas 5:22"],
+    ["Não nos cansemos de fazer o bem.", "Gálatas 6:9"],
+    ["Regozijai-vos sempre no Senhor.", "Filipenses 4:4"],
+    ["Não estejais inquietos por coisa alguma.", "Filipenses 4:6"],
+    ["A paz de Deus excede todo o entendimento.", "Filipenses 4:7"],
+    ["Tudo posso naquele que me fortalece.", "Filipenses 4:13"],
+    ["Tudo o que fizerdes, fazei-o de coração, como ao Senhor.", "Colossenses 3:23"],
+    ["Orai sem cessar.", "1 Tessalonicenses 5:17"],
+    ["Em tudo dai graças.", "1 Tessalonicenses 5:18"],
+    ["Deus não nos deu espírito de temor, mas de fortaleza e amor.", "2 Timóteo 1:7"],
+    ["Combati o bom combate, acabei a carreira.", "2 Timóteo 4:7"],
+    ["A fé é o firme fundamento das coisas que se esperam.", "Hebreus 11:1"],
+    ["Corramos com paciência a carreira que nos está proposta.", "Hebreus 12:1"],
+    ["Jesus Cristo é o mesmo ontem, hoje e eternamente.", "Hebreus 13:8"],
+    ["Toda boa dádiva vem do alto.", "Tiago 1:17"],
+    ["Sede cumpridores da palavra, e não somente ouvintes.", "Tiago 1:22"],
+    ["Chegai-vos a Deus, e ele se chegará a vós.", "Tiago 4:8"],
+    ["O amor cobre uma multidão de pecados.", "1 Pedro 4:8"],
+    ["Lançando sobre ele toda a vossa ansiedade.", "1 Pedro 5:7"],
+    ["Deus é amor.", "1 João 4:8"],
+    ["No amor não há temor.", "1 João 4:18"],
+    ["Nós o amamos porque ele nos amou primeiro.", "1 João 4:19"],
+    ["Eis que estou à porta e bato.", "Apocalipse 3:20"],
+    ["Deus limpará de seus olhos toda a lágrima.", "Apocalipse 21:4"],
+    ["Eis que faço novas todas as coisas.", "Apocalipse 21:5"],
+    ["Ao que tem sede darei de graça da fonte da água da vida.", "Apocalipse 21:6"]
+  ];
+
+  /* Recados curtos, intercalados com os versículos dia sim, dia não. */
+  var ANIMOS = [
+    "Beber água é a coisa mais simples que você faz hoje pelo seu corpo.",
+    "Constância vale mais que capricho: um copo agora conta mais que três amanhã.",
+    "Você cuida de muita gente. Hoje, cuide também de você.",
+    "Não precisa ser um dia perfeito. Precisa ser um dia começado.",
+    "Se esqueceu de manhã, comece agora. O dia ainda tem horas.",
+    "A garrafa à vista lembra melhor que qualquer alarme.",
+    "Um gole agora. O resto a gente combina depois.",
+    "Pequeno e todo dia vence grande e de vez em quando.",
+    "Cansaço, às vezes, é só sede que ninguém escutou.",
+    "Quem cuida do corpo trabalha melhor. Isso não é luxo, é ferramenta.",
+    "Meta é direção, não cobrança. Siga no seu passo.",
+    "Encheu a garrafa? Metade do trabalho de hoje já está feito.",
+    "Dia corrido é justamente o dia em que a água some. Não deixe.",
+    "Beba antes da sede chegar. Ela avisa tarde.",
+    "Você não precisa de motivação hoje. Precisa de um copo.",
+    "Marque o gole mesmo quando for pequeno. O pequeno soma.",
+    "Três litros não se bebem de uma vez. Se bebem de hora em hora.",
+    "Errou ontem? Ontem já passou. Hoje é folha nova.",
+    "Comece o dia com água antes do café. Seu corpo agradece.",
+    "O corpo pede pouco. Só pede sempre.",
+    "Cuidar de si é o começo de cuidar dos outros.",
+    "Sem pressa e sem culpa. Só o próximo gole.",
+    "Nenhum dia bem hidratado foi um dia perdido.",
+    "Deixe a garrafa cheia antes de dormir. O amanhã fica mais fácil.",
+    "Rotina não é rigidez. É gentileza repetida.",
+    "Você já fez coisas mais difíceis que beber água hoje.",
+    "Se está esperando vontade, comece sem ela. A vontade vem depois.",
+    "Um dia abaixo da meta não apaga a semana inteira.",
+    "Beba um copo agora e volte pro que estava fazendo.",
+    "Descansar cinco minutos e beber água também é produtividade.",
+    "O que se mede, se melhora. Registre.",
+    "Você merece o mesmo cuidado que oferece.",
+    "Meio caminho já é caminho.",
+    "Água antes da reunião. Água depois da reunião.",
+    "Sua energia da tarde começa no copo da manhã.",
+    "Corpo hidratado pensa mais claro.",
+    "Faça fácil: garrafa cheia sempre por perto.",
+    "Não é sobre disciplina de ferro. É sobre lembrar.",
+    "O melhor plano é o que você consegue repetir amanhã.",
+    "Progresso silencioso continua sendo progresso.",
+    "Beba água como quem se trata bem, não como quem cumpre tarefa.",
+    "Cada gole registrado é uma promessa cumprida a si mesma.",
+    "Se o dia apertou, ajuste a meta. Não abandone o hábito.",
+    "O melhor momento pra beber água era hoje de manhã. O segundo melhor é agora.",
+    "Você está construindo algo que só aparece em semanas. Continue.",
+    "Ninguém vê você bebendo água. Seu corpo vê.",
+    "Comece pelo copo mais fácil de todos: este.",
+    "Cuide da base. O resto fica mais leve.",
+    "Metas pequenas cumpridas viram confiança grande.",
+    "O dia bom não cai do céu. Ele se monta em pedaços.",
+    "Sede não avisa com antecedência. Antecipe-se a ela.",
+    "Um corpo bem cuidado aguenta um dia difícil.",
+    "Beba água e respire fundo. Nessa ordem mesmo.",
+    "Não espere o dia calmo pra cuidar de você. Ele não vem.",
+    "O mais difícil é lembrar. O resto é só engolir.",
+    "Hoje conta. Amanhã também vai contar.",
+    "Você não está atrasada. Você está no meio do caminho.",
+    "Faça agora o que o seu eu de amanhã vai agradecer.",
+    "Simples, repetido, funciona.",
+    "Termine o dia sabendo que cuidou de você."
+  ];
+
+  /* ---------- armazenamento ---------- */
+  function carregar(){
+    try{
+      var bruto = localStorage.getItem(CHAVE);
+      if(bruto){
+        var d = JSON.parse(bruto);
+        if(d && typeof d === "object"){
+          estado.meta = Number(d.meta) || 3000;
+          estado.dias = d.dias || {};
+        }
+      }
+    }catch(e){ podeSalvar = false; }
+  }
+  function salvar(){
+    if(!podeSalvar) return;
+    try{ localStorage.setItem(CHAVE, JSON.stringify(estado)); }
+    catch(e){ podeSalvar = false; }
+  }
+
+  /* ---------- datas ---------- */
+  function chaveDia(d){
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function hoje(){ return chaveDia(new Date()); }
+  function registrosDe(k){ return estado.dias[k] || []; }
+  function somaDe(k){ return registrosDe(k).reduce(function(t,r){ return t + r.ml; }, 0); }
+
+  function litros(ml){ return (ml/1000).toFixed(1).replace(".", ","); }
+  function garrafas(ml){
+    var g = ml / GARRAFA;
+    var txt = (Math.round(g * 10) / 10).toFixed(1).replace(".", ",").replace(",0","");
+    return txt + (Math.abs(g - 1) < 0.05 ? " garrafa" : " garrafas");
+  }
+  function rotuloDose(ml){
+    if(ml === GARRAFA) return "garrafa cheia";
+    if(ml === GARRAFA/2) return "meia garrafa";
+    if(ml === 200) return "copo";
+    return "";
+  }
+
+  /* ---------- saudação ---------- */
+  function saudar(){
+    var h = new Date().getHours();
+    var texto = h < 12 ? "Bom dia" : (h < 18 ? "Boa tarde" : "Boa noite");
+    document.getElementById("saudacao").innerHTML = texto + ", <em>Dra. Laíza</em>";
+  }
+
+  /* ---------- versículo do dia ----------
+     A ordem é embaralhada com o ano como semente: percorre a lista inteira
+     sem repetir e, no ano seguinte, vem numa sequência diferente. */
+  function ordemDoAno(n, ano){
+    var ordem = [];
+    for(var i=0;i<n;i++) ordem.push(i);
+    var s = (ano * 2654435761) >>> 0;
+    function sorteio(){
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    for(var j = n - 1; j > 0; j--){
+      var k = Math.floor(sorteio() * (j + 1));
+      var tmp = ordem[j]; ordem[j] = ordem[k]; ordem[k] = tmp;
+    }
+    return ordem;
+  }
+
+  function palavraDoDia(){
+    var agora = new Date();
+    var ano = agora.getFullYear();
+    var inicio = new Date(ano, 0, 0);
+    var diaDoAno = Math.floor((agora - inicio) / 86400000);
+    var vez = Math.floor((diaDoAno - 1) / 2);
+
+    var rot = document.getElementById("rotuloPalavra");
+    var txt = document.getElementById("versiculo");
+    var ref = document.getElementById("referencia");
+
+    if(diaDoAno % 2 === 1){
+      var ordemV = ordemDoAno(PALAVRAS.length, ano);
+      var p = PALAVRAS[ordemV[vez % PALAVRAS.length]];
+      rot.textContent = "Palavra de hoje";
+      txt.textContent = "“" + p[0] + "”";
+      ref.textContent = p[1];
+      ref.style.display = "block";
+    }else{
+      var ordemA = ordemDoAno(ANIMOS.length, ano + 1);
+      rot.textContent = "Lembrete de hoje";
+      txt.textContent = ANIMOS[ordemA[vez % ANIMOS.length]];
+      ref.textContent = "";
+      ref.style.display = "none";
+    }
+  }
+
+  /* ---------- ações ---------- */
+  function anotar(ml){
+    ml = Math.round(Number(ml));
+    if(!ml || ml < 10 || ml > 3000) return;
+    var k = hoje();
+    if(!estado.dias[k]) estado.dias[k] = [];
+    var agora = new Date();
+    estado.dias[k].push({
+      ml: ml,
+      hora: String(agora.getHours()).padStart(2,"0") + ":" + String(agora.getMinutes()).padStart(2,"0")
+    });
+    selecionado = k;
+    limpar();
+    salvar();
+    desenhar();
+  }
+
+  function apagar(i){
+    var k = hoje();
+    if(!estado.dias[k]) return;
+    estado.dias[k].splice(i,1);
+    if(!estado.dias[k].length) delete estado.dias[k];
+    salvar();
+    desenhar();
+  }
+
+  function limpar(){
+    var antigos = Object.keys(estado.dias).sort();
+    while(antigos.length > 30){ delete estado.dias[antigos.shift()]; }
+  }
+
+  /* ---------- desenho ---------- */
+  function desenhar(){
+    var k = hoje();
+    var regs = registrosDe(k);
+    var total = somaDe(k);
+    var meta = estado.meta;
+
+    saudar();
+    document.getElementById("data").textContent =
+      new Date().toLocaleDateString("pt-BR",{weekday:"long", day:"2-digit", month:"long"});
+    document.getElementById("totalNum").textContent = litros(total);
+    document.getElementById("metaBtn").textContent = litros(meta) + " L";
+
+    var faltam = document.getElementById("faltam");
+    if(total >= meta){
+      faltam.textContent = "meta batida";
+      faltam.className = "faltam ok";
+    }else{
+      faltam.textContent = "faltam " + garrafas(meta - total);
+      faltam.className = "faltam";
+    }
+
+    // escala em garrafas
+    var topo = Math.max(meta, total);
+    topo = Math.ceil(topo / GARRAFA) * GARRAFA;
+    if(topo - meta < 150) topo += GARRAFA;
+
+    var eixo = document.getElementById("eixo");
+    var grade = document.getElementById("grade");
+    eixo.innerHTML = "";
+    grade.innerHTML = "";
+
+    for(var v = GARRAFA; v <= topo; v += GARRAFA){
+      var pct = (v/topo)*100;
+      var eMeta = (v === meta);
+      if(!eMeta && Math.abs(v - meta) < GARRAFA * 0.35){ continue; }
+      var m = document.createElement("div");
+      m.className = "marca" + (eMeta ? " meta" : "");
+      m.style.bottom = pct + "%";
+      m.textContent = eMeta ? "meta" : String(v/GARRAFA);
+      eixo.appendChild(m);
+      var l = document.createElement("i");
+      if(eMeta) l.className = "meta";
+      l.style.bottom = pct + "%";
+      grade.appendChild(l);
+    }
+    if(meta % GARRAFA !== 0){
+      var mm = document.createElement("div");
+      mm.className = "marca meta";
+      mm.style.bottom = (meta/topo)*100 + "%";
+      mm.textContent = "meta";
+      eixo.appendChild(mm);
+      var lm = document.createElement("i");
+      lm.className = "meta";
+      lm.style.bottom = (meta/topo)*100 + "%";
+      grade.appendChild(lm);
+    }
+
+    var proveta = document.getElementById("proveta");
+    var velhos = proveta.querySelectorAll(".estrato");
+    for(var q=0;q<velhos.length;q++) velhos[q].remove();
+
+    var acum = 0;
+    regs.forEach(function(r){
+      var el = document.createElement("div");
+      el.className = "estrato";
+      el.style.bottom = (acum/topo)*100 + "%";
+      el.style.height = (r.ml/topo)*100 + "%";
+      if((r.ml/topo) * 330 >= 20){
+        var s = document.createElement("span");
+        s.textContent = r.hora + " · " + r.ml + " ml";
+        el.appendChild(s);
+      }
+      proveta.appendChild(el);
+      acum += r.ml;
+    });
+
+    document.getElementById("vazio").style.display = regs.length ? "none" : "block";
+
+    // lista do dia
+    var lista = document.getElementById("lista");
+    lista.innerHTML = "";
+    if(!regs.length){
+      var p = document.createElement("p");
+      p.className = "sem-registro";
+      p.textContent = "Nenhum registro ainda.";
+      lista.appendChild(p);
+    }else{
+      regs.slice().reverse().forEach(function(r, iRev){
+        var i = regs.length - 1 - iRev;
+        var row = document.createElement("div");
+        row.className = "registro";
+        var h = document.createElement("span");
+        h.className = "hora";
+        h.textContent = r.hora;
+        var q2 = document.createElement("span");
+        q2.className = "qtd";
+        q2.textContent = r.ml + " ml";
+        row.appendChild(h);
+        row.appendChild(q2);
+        var rot = rotuloDose(r.ml);
+        if(rot){
+          var rr = document.createElement("span");
+          rr.className = "rotulo";
+          rr.textContent = rot;
+          row.appendChild(rr);
+        }
+        var b = document.createElement("button");
+        b.className = "apagar";
+        b.type = "button";
+        b.setAttribute("aria-label","Apagar registro de " + r.hora);
+        b.textContent = "✕";
+        b.addEventListener("click", function(){ apagar(i); });
+        row.appendChild(b);
+        lista.appendChild(row);
+      });
+    }
+
+    // semana
+    var semana = document.getElementById("semana");
+    semana.innerHTML = "";
+    var maxSemana = meta;
+    var dias = [];
+    for(var n = 6; n >= 0; n--){
+      var dd = new Date();
+      dd.setDate(dd.getDate() - n);
+      var kk = chaveDia(dd);
+      var s = somaDe(kk);
+      if(s > maxSemana) maxSemana = s;
+      dias.push({ data: dd, chave: kk, soma: s });
+    }
+
+    var valido = false;
+    dias.forEach(function(x){ if(x.chave === selecionado) valido = true; });
+    if(!valido) selecionado = k;
+
+    dias.forEach(function(x){
+      var col = document.createElement("button");
+      col.type = "button";
+      col.className = "dia" + (x.chave === k ? " hoje" : "") + (x.chave === selecionado ? " sel" : "");
+      col.setAttribute("aria-label", nomeDoDia(x.data, x.chave) + ", " + litros(x.soma) + " litros");
+      var barra = document.createElement("div");
+      barra.className = "barra";
+      var fill = document.createElement("i");
+      fill.style.height = Math.round((x.soma/maxSemana)*100) + "%";
+      if(x.soma >= meta && x.soma > 0) fill.className = "batida";
+      barra.appendChild(fill);
+      var rot2 = document.createElement("b");
+      rot2.textContent = x.data.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","").charAt(0);
+      col.appendChild(barra);
+      col.appendChild(rot2);
+      col.addEventListener("click", function(){ selecionado = x.chave; desenhar(); });
+      semana.appendChild(col);
+    });
+
+    desenharDetalhe();
+    palavraDoDia();
+
+    document.getElementById("nota").textContent = podeSalvar
+      ? "Tudo fica salvo neste aparelho. Nada é enviado pra ninguém."
+      : "Prévia: aqui os registros somem ao recarregar a página.";
+  }
+
+  function nomeDoDia(data, chave){
+    if(chave === hoje()) return "Hoje";
+    var o = new Date(); o.setDate(o.getDate()-1);
+    if(chave === chaveDia(o)) return "Ontem";
+    var a = new Date(); a.setDate(a.getDate()-2);
+    if(chave === chaveDia(a)) return "Anteontem";
+    return data.toLocaleDateString("pt-BR",{weekday:"long", day:"2-digit", month:"short"});
+  }
+
+  function desenharDetalhe(){
+    var alvo = document.getElementById("detalhe");
+    var partes = selecionado.split("-");
+    var data = new Date(Number(partes[0]), Number(partes[1])-1, Number(partes[2]));
+    var regs = registrosDe(selecionado);
+    var soma = somaDe(selecionado);
+
+    alvo.innerHTML = "";
+
+    var nome = document.createElement("p");
+    nome.className = "dia-nome";
+    nome.textContent = nomeDoDia(data, selecionado);
+    alvo.appendChild(nome);
+
+    var linha = document.createElement("div");
+    linha.className = "linha-total";
+    var v = document.createElement("span");
+    v.className = "valor";
+    v.textContent = litros(soma);
+    var u = document.createElement("span");
+    u.className = "un";
+    u.textContent = "L · " + garrafas(soma);
+    var selo = document.createElement("span");
+    if(soma >= estado.meta && soma > 0){
+      selo.className = "selo sim";
+      selo.textContent = "meta batida";
+    }else{
+      selo.className = "selo nao";
+      selo.textContent = soma > 0 ? "faltou " + (estado.meta - soma) + " ml" : "sem registro";
+    }
+    linha.appendChild(v);
+    linha.appendChild(u);
+    linha.appendChild(selo);
+    alvo.appendChild(linha);
+
+    if(regs.length){
+      var goles = document.createElement("div");
+      goles.className = "goles";
+      regs.forEach(function(r){
+        var g = document.createElement("span");
+        g.className = "gole";
+        g.textContent = r.hora + " · " + r.ml + " ml";
+        goles.appendChild(g);
+      });
+      alvo.appendChild(goles);
+    }
+  }
+
+  /* ---------- eventos ---------- */
+  var botoes = document.querySelectorAll(".dose");
+  for(var i=0;i<botoes.length;i++){
+    botoes[i].addEventListener("click", function(){ anotar(this.dataset.ml); });
+  }
+
+  var custom = document.getElementById("custom");
+  var customInput = document.getElementById("customInput");
+  document.getElementById("outroBtn").addEventListener("click", function(){
+    custom.classList.toggle("aberto");
+    if(custom.classList.contains("aberto")) customInput.focus();
+  });
+  function enviarCustom(){
+    if(customInput.value){
+      anotar(customInput.value);
+      customInput.value = "";
+      custom.classList.remove("aberto");
+    }
+  }
+  document.getElementById("customOk").addEventListener("click", enviarCustom);
+  customInput.addEventListener("keydown", function(e){ if(e.key === "Enter") enviarCustom(); });
+
+  document.getElementById("metaBtn").addEventListener("click", function(){
+    var novo = window.prompt("Meta do dia, em ml.\n1 garrafa = 800 ml. A meta de 3 L são 3 garrafas e mais um copo de 200 ml.", String(estado.meta));
+    if(novo === null) return;
+    novo = Math.round(Number(String(novo).replace(",", ".")));
+    if(novo >= 500 && novo <= 6000){
+      estado.meta = novo;
+      salvar();
+      desenhar();
+    }
+  });
+
+  var diaAtual = hoje();
+  setInterval(function(){
+    saudar();
+    if(hoje() !== diaAtual){ diaAtual = hoje(); selecionado = hoje(); desenhar(); }
+  }, 60000);
+
+  document.getElementById("versao").textContent = "v" + VERSAO_APP;
+
+  carregar();
+  selecionado = hoje();
+  desenhar();
+})();
+
+/* Service worker: faz o app funcionar offline. Só roda em https (GitHub Pages serve). */
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  });
+  var recarregando = false;
+  navigator.serviceWorker.addEventListener("controllerchange", function(){
+    if(recarregando) return;
+    recarregando = true;
+    window.location.reload();
+  });
+}
+</script>
+</body>
+</html>
